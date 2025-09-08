@@ -17,16 +17,21 @@
     <h1 id="productTitle" class="text-lg font-semibold mb-2">Loading...</h1>
     <p id="productPrice" class="text-green-600 font-bold mb-4"></p>
 
-    <a id="amazonLink" href="#" target="_blank" 
-       class="bg-yellow-400 hover:bg-yellow-500 text-black px-4 py-2 rounded-xl font-semibold shadow">
+    <button id="amazonButton" class="bg-yellow-400 hover:bg-yellow-500 text-black px-4 py-2 rounded-xl font-semibold shadow cursor-pointer">
       View on Amazon
-    </a>
+    </button>
+
+    <!-- Auto-redirect message (hidden by default) -->
+    <div id="redirectMessage" class="mt-2 text-sm text-gray-600" style="display: none;">
+      <p>Redirecting to Amazon...</p>
+    </div>
 
     <!-- Debug info (remove in production) -->
     <div id="debugInfo" class="mt-4 text-xs text-gray-400" style="display:none;">
       <p>ASIN: <span id="debugAsin"></span></p>
       <p>Market: <span id="debugMarket"></span></p>
       <p>Image: <span id="debugImg"></span></p>
+      <p>Currency: <span id="debugCurrency"></span></p>
     </div>
 
     <!-- Disclosure -->
@@ -40,6 +45,16 @@
     function getParam(name) {
       return new URLSearchParams(window.location.search).get(name);
     }
+
+    // Currency symbol mapping based on marketplace
+    const currencySymbols = {
+      "amazon.com": "$",
+      "amazon.co.uk": "£",
+      "amazon.de": "€",
+      "amazon.fr": "€",
+      "amazon.es": "€",
+      "amazon.it": "€"
+    };
 
     // Debug mode - show debug info if URL has debug=1
     const debugMode = getParam("debug") === "1";
@@ -75,6 +90,30 @@
       "amazon.it": "https://www.amazon.it/dp/"
     };
 
+    // Function to format price with currency symbol
+    function formatPrice(priceString, marketplace) {
+      if (!priceString) return "Price not available";
+      
+      const currencySymbol = currencySymbols[marketplace] || "$";
+      
+      // Check if price already has a currency symbol
+      const hasSymbol = /^[£$€¥₹]/.test(priceString.trim());
+      
+      if (hasSymbol) {
+        return priceString; // Return as-is if already has symbol
+      }
+      
+      // Extract numeric value from price string
+      const numericMatch = priceString.match(/[\d,]+\.?\d*/);
+      if (numericMatch) {
+        const numericValue = numericMatch[0];
+        return `${currencySymbol}${numericValue}`;
+      }
+      
+      // Fallback: prepend currency symbol
+      return `${currencySymbol}${priceString}`;
+    }
+
     // Fill in content
     if (title) {
       document.getElementById("productTitle").innerText = decodeURIComponent(title);
@@ -89,7 +128,8 @@
     }
     
     if (price) {
-      document.getElementById("productPrice").innerText = decodeURIComponent(price);
+      const formattedPrice = formatPrice(decodeURIComponent(price), market);
+      document.getElementById("productPrice").innerText = formattedPrice;
     }
 
     // Build affiliate link
@@ -105,13 +145,80 @@
       amazonUrl = `${originalUrlDecoded}${separator}tag=${affiliateTags[market]}`;
     }
     
-    document.getElementById("amazonLink").href = amazonUrl;
-    
     // Debug info
     if (debugMode) {
       document.getElementById("debugAsin").innerText = asin || "None";
       document.getElementById("debugMarket").innerText = market;
+      document.getElementById("debugCurrency").innerText = currencySymbols[market] || "$";
     }
+
+    // Enhanced auto-close functionality using multiple strategies
+    function performRedirect() {
+      const redirectMessage = document.getElementById("redirectMessage");
+      const amazonButton = document.getElementById("amazonButton");
+      
+      // Show redirect message
+      redirectMessage.style.display = "block";
+      amazonButton.style.display = "none";
+      
+      // Strategy 1: Try to close window immediately
+      try {
+        window.close();
+        // If we reach here, close failed, so try redirect
+        setTimeout(() => {
+          window.location.href = amazonUrl;
+        }, 100);
+      } catch (error) {
+        // Close failed, redirect instead
+        setTimeout(() => {
+          window.location.href = amazonUrl;
+        }, 100);
+      }
+      
+      // Strategy 2: Try close with opener reference
+      setTimeout(() => {
+        try {
+          if (window.opener) {
+            window.opener = null;
+            window.close();
+          }
+        } catch (error) {
+          // Fallback to redirect
+          window.location.href = amazonUrl;
+        }
+      }, 200);
+      
+      // Strategy 3: Final fallback - redirect after delay
+      setTimeout(() => {
+        window.location.href = amazonUrl;
+      }, 1000);
+    }
+
+    // Click handler
+    document.getElementById("amazonButton").addEventListener("click", function(e) {
+      e.preventDefault();
+      
+      // Open Amazon in new tab first
+      const newWindow = window.open(amazonUrl, '_blank');
+      
+      if (newWindow) {
+        newWindow.focus();
+      }
+      
+      // Then try to close this window
+      performRedirect();
+    });
+
+    // Alternative: Auto-redirect after 3 seconds if no interaction
+    let autoRedirectTimer = setTimeout(() => {
+      console.log("Auto-redirecting after 3 seconds...");
+      performRedirect();
+    }, 3000);
+
+    // Cancel auto-redirect if user interacts
+    document.addEventListener('click', () => {
+      clearTimeout(autoRedirectTimer);
+    });
 
     // Log for debugging
     console.log("Landing page loaded with:", {
@@ -121,7 +228,8 @@
       price: price,
       market: market,
       originalUrl: originalUrl,
-      finalAmazonUrl: amazonUrl
+      finalAmazonUrl: amazonUrl,
+      currencySymbol: currencySymbols[market]
     });
   </script>
 </body>
