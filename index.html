@@ -21,11 +21,6 @@
       View on Amazon
     </button>
 
-    <!-- Auto-redirect message (hidden by default) -->
-    <div id="redirectMessage" class="mt-2 text-sm text-gray-600" style="display: none;">
-      <p>Redirecting to Amazon...</p>
-    </div>
-
     <!-- Debug info (remove in production) -->
     <div id="debugInfo" class="mt-4 text-xs text-gray-400" style="display:none;">
       <p>ASIN: <span id="debugAsin"></span></p>
@@ -152,72 +147,29 @@
       document.getElementById("debugCurrency").innerText = currencySymbols[market] || "$";
     }
 
-    // Enhanced auto-close functionality using multiple strategies
+    // Auto-close functionality - ONLY when user clicks
     function performRedirect() {
-      const redirectMessage = document.getElementById("redirectMessage");
-      const amazonButton = document.getElementById("amazonButton");
-      
-      // Show redirect message
-      redirectMessage.style.display = "block";
-      amazonButton.style.display = "none";
-      
-      // Strategy 1: Try to close window immediately
-      try {
-        window.close();
-        // If we reach here, close failed, so try redirect
-        setTimeout(() => {
-          window.location.href = amazonUrl;
-        }, 100);
-      } catch (error) {
-        // Close failed, redirect instead
-        setTimeout(() => {
-          window.location.href = amazonUrl;
-        }, 100);
-      }
-      
-      // Strategy 2: Try close with opener reference
-      setTimeout(() => {
-        try {
-          if (window.opener) {
-            window.opener = null;
-            window.close();
-          }
-        } catch (error) {
-          // Fallback to redirect
-          window.location.href = amazonUrl;
-        }
-      }, 200);
-      
-      // Strategy 3: Final fallback - redirect after delay
-      setTimeout(() => {
-        window.location.href = amazonUrl;
-      }, 1000);
-    }
-
-    // Click handler
-    document.getElementById("amazonButton").addEventListener("click", function(e) {
-      e.preventDefault();
-      
-      // Open Amazon in new tab first
+      // Open Amazon link in new tab
       const newWindow = window.open(amazonUrl, '_blank');
       
       if (newWindow) {
         newWindow.focus();
       }
       
-      // Then try to close this window
-      performRedirect();
-    });
+      // Try to close this window
+      try {
+        window.close();
+      } catch (error) {
+        console.log('Auto-close failed:', error);
+        // If close fails, redirect to Amazon instead
+        window.location.href = amazonUrl;
+      }
+    }
 
-    // Alternative: Auto-redirect after 3 seconds if no interaction
-    let autoRedirectTimer = setTimeout(() => {
-      console.log("Auto-redirecting after 3 seconds...");
+    // Click handler - ONLY when user clicks
+    document.getElementById("amazonButton").addEventListener("click", function(e) {
+      e.preventDefault();
       performRedirect();
-    }, 3000);
-
-    // Cancel auto-redirect if user interacts
-    document.addEventListener('click', () => {
-      clearTimeout(autoRedirectTimer);
     });
 
     // Log for debugging
